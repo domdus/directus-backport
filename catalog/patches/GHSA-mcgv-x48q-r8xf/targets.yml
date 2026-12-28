@@ -1,0 +1,6 @@
+- file: "@directus/utils/dist/shared/index.js"
+  before_sha256: "ea2882d2a76d912c583c89d8269992454594befaf936d83764133a48d63cdf34"
+  after_sha256: "2c8cf80f4494bbf871ed976438470b26ccc013b7c9e28059f470fc5177a37803"
+  replace:
+    - from: "\telse if (key.startsWith(\"_\")) return filter;\n\telse {\n\t\tconst childResult = shiftLogicalOperatorsUp(filter[key]);\n\t\tconst childKey = Object.keys(childResult)[0];\n\t\tif (!childKey) return { [key]: childResult };\n\t\tif (logicalFilterOperators.includes(childKey)) return shiftLogicalOperatorsUp({ [childKey]: childResult[childKey].map((nestedFilter) => ({ [key]: nestedFilter })) });\n\t\treturn { [key]: childResult };\n\t}\n}"
+      to: "\tif (key.startsWith(\"_\")) return filter;\n\treturn wrapField(key, shiftLogicalOperatorsUp(filter[key]));\n}\n/**\n* Wrap an already shifted filter in a field, pushing the field below any logical operators at its\n* top. Only those operators are walked: shifting the wrapped result again would re-walk the whole\n* subtree once per level of nesting.\n*/\nfunction wrapField(key, shifted) {\n\tconst childKey = Object.keys(shifted)[0];\n\tif (childKey && logicalFilterOperators.includes(childKey)) return { [childKey]: shifted[childKey].map((nestedFilter) => wrapField(key, nestedFilter)) };\n\treturn { [key]: shifted };\n}"

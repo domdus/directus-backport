@@ -1,0 +1,6 @@
+- file: "@directus/api/dist/auth/utils/resolve-login-redirect.js"
+  before_sha256: "1535ab3576b56cbac4d207ee703b43ae52bf7c4b82661a366301b30de82fd00a"
+  after_sha256: "8df91907bf5b3faa47fded4002dfd5f97ac9deb855e715422bda0edceb581a38"
+  replace:
+    - from: "\t\tif (dummyProtocol !== parsedRelativeURL.protocol || dummyHost !== parsedRelativeURL.host) throw new Error(\"Relative URL mismatch\");\n"
+      to: "\t\tif (dummyProtocol !== parsedRelativeURL.protocol || dummyHost !== parsedRelativeURL.host) throw new Error(\"Relative URL mismatch\");\n\t\tif (parsedRelativeURL.pathname.startsWith(\"//\")) throw new Error(\"Protocol-relative path\");\n"

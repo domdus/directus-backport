@@ -1,0 +1,8 @@
+- file: "@directus/utils/dist/shared/generate-joi.js"
+  before_sha256: "c6cd18c993f898d8a9638d13d79fc60cf28ad04e15728b75c768e42e5a90335a"
+  after_sha256: "042dc7723a36eb2ba2050dc8de0f9b8b3b38a28b2afe4f320e8c393ff6f77cc2"
+  replace:
+    - from: "new RegExp(`.*${escapeRegExp(compareValue)}$`), {\n                    name: 'ends_with',\n                });"
+      to: "new RegExp(`${escapeRegExp(compareValue)}$`), {\n                    name: 'ends_with',\n                });"
+    - from: "new RegExp(`.*${escapeRegExp(compareValue)}$`), {\n                    name: 'ends_with',\n                    invert: true,"
+      to: "new RegExp(`${escapeRegExp(compareValue)}$`), {\n                    name: 'ends_with',\n                    invert: true,"

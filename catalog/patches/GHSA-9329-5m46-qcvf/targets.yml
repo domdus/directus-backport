@@ -1,0 +1,8 @@
+- file: "@directus/utils/dist/shared/index.js"
+  before_sha256: "ea2882d2a76d912c583c89d8269992454594befaf936d83764133a48d63cdf34"
+  after_sha256: "03be7a4c8894ca69abdbc8aa73e19cc4d06f43a0e05df65b635404611c0281d0"
+  replace:
+    - from: "function adjustDate(date, adjustment) {\n\tdate = clone(date);"
+      to: "function adjustDate(date, adjustment) {\n\tif (adjustment.length > 64) return;\n\tdate = clone(date);"
+    - from: "const match = /^(-?(?:\\d+)?\\.?\\d+) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|mth|mo|years?|yrs?|y)?$/i.exec(adjustment);"
+      to: "const match = /^(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|mth|mo|years?|yrs?|y)?$/i.exec(adjustment);"

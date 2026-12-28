@@ -29,40 +29,6 @@ directus-backport rollback --all     # every applied backport
 The CLI finds Directus from the current directory, the folder this command lives
 in, or `/directus`. `--root` is only needed when the install is somewhere else.
 
-## What happens if a patch breaks Directus
-
-1. Every change is worked out in memory first. If a checksum does not match,
-   nothing is written.
-2. The current files are copied to `.directus-backport/snapshots/<id>/`, then
-   each patched file replaces the old one in a single atomic step.
-3. The patched modules are parsed and loaded in a child process. If that fails,
-   the original files go back and the apply is reported as failed.
-4. With a restart command and a health URL, the CLI restarts Directus and waits
-   for `/server/ping`. On timeout it restores the files and restarts again. A
-   health URL without a restart command is not checked: the old process would
-   answer with the old code, so run `verify` after you restart.
-5. In Studio, the boot hook watches the restart. If Directus loads extensions
-   but does not reach server start after three boots, the patch is rolled back.
-6. If Directus crashes before extensions load, Studio cannot help you. Rollback
-   is a file copy that does **not** need Directus:
-
-```bash
-directus-backport rollback
-directus-backport rollback --id GHSA-97xr-jchp-xm3c
-directus-backport rollback --all
-
-# Docker, extension installed (same engine, Directus does not need to be up):
-node /directus/extensions/directus-extension-backport/dist/cli.mjs rollback
-docker compose run --no-deps --entrypoint node directus \
-  /directus/extensions/directus-extension-backport/dist/cli.mjs rollback
-```
-
-Default is auto-rollback on failed health. `--no-rollback-on-fail` keeps the
-broken files if you want to inspect them.
-
-`rollback.mjs <snapshot-id>` cannot read the catalog, so they
-also remove any later patch that shares a file, and say which ones.
-
 ## No-code usage
 
 On **10.13.4** and **11.17.4**, drop the built extension into
@@ -236,6 +202,55 @@ an environment variable. A fork can point Check for updates at another GitHub
 repo with `DIRECTUS_BACKPORT_CATALOG` / `_REF` and trust its own signing key with
 `DIRECTUS_BACKPORT_TRUSTED_KEY` (base64 SPKI); a private mirror needs
 `DIRECTUS_BACKPORT_GITHUB_TOKEN`. Normal installs set none of these.
+
+## What happens if a patch breaks Directus
+
+On the tested builds, **9.26.0, 10.13.4 and 11.17.4** (the last release of each
+major), this is not expected:
+
+- A patch only writes to files that are byte-identical to the build it was made
+  for. On any other version, or a file changed by something other than this
+  catalog, nothing is written.
+- CI applies every patch to the official npm packages of all three builds,
+  parses the patched modules and rolls back again (`npm run verify:catalog`).
+- Ports marked `stable` were also tested against a running instance: the attack
+  was blocked and normal use worked as before. See
+  [catalog/VERIFICATION.md](catalog/VERIFICATION.md).
+
+What testing cannot rule out is your setup: other extensions, unusual
+configuration, or a port still marked `experimental`. For those cases:
+
+1. Every change is worked out in memory first. If a checksum does not match,
+   nothing is written.
+2. The current files are copied to `.directus-backport/snapshots/<id>/`, then
+   each patched file replaces the old one in a single atomic step.
+3. The patched modules are parsed and loaded in a child process. If that fails,
+   the original files go back and the apply is reported as failed.
+4. With a restart command and a health URL, the CLI restarts Directus and waits
+   for `/server/ping`. On timeout it restores the files and restarts again. A
+   health URL without a restart command is not checked: the old process would
+   answer with the old code, so run `verify` after you restart.
+5. In Studio, the boot hook watches the restart. If Directus loads extensions
+   but does not reach server start after three boots, the patch is rolled back.
+6. If Directus crashes before extensions load, Studio cannot help you. Rollback
+   is a file copy that does **not** need Directus:
+
+```bash
+directus-backport rollback
+directus-backport rollback --id GHSA-97xr-jchp-xm3c
+directus-backport rollback --all
+
+# Docker, extension installed (same engine, Directus does not need to be up):
+node /directus/extensions/directus-extension-backport/dist/cli.mjs rollback
+docker compose run --no-deps --entrypoint node directus \
+  /directus/extensions/directus-extension-backport/dist/cli.mjs rollback
+```
+
+Default is auto-rollback on failed health. `--no-rollback-on-fail` keeps the
+broken files if you want to inspect them.
+
+`rollback.mjs <snapshot-id>` cannot read the catalog, so they
+also remove any later patch that shares a file, and say which ones.
 
 ## What this will not do
 

@@ -79,6 +79,10 @@ the catalog and CI fails. To rotate the key, add the new public key to
 `replace` is required for anything that shares a file with another advisory, and
 for rollback without a snapshot. `diff_file: change.patch` only applies to the exact
 pinned file. Targets must be `dist` files of an `@directus/*` package.
+A package other than `@directus/api` (for example `@directus/utils`) is patched
+where the API imports it from, not at the top of `node_modules`: pnpm installs,
+including the official image, keep it next to the API. Pin it to the version that
+`@directus/api` depends on; `npm run verify:catalog` fetches that version.
 
 ## Fixes that landed before 12.x
 

@@ -1,0 +1,8 @@
+- file: "@directus/api/dist/websocket/controllers/base.js"
+  before_sha256: "da0f18be6601100d6773af761c7aad8c8e1a15fdc53148520bdf51aadc62b360"
+  after_sha256: "44ecea4370d1fa12826df2d669434e74fee128d54630174e15758f5252a292c8"
+  replace:
+    - from: "import cookie from \"cookie\";"
+      to: "import cookie from \"cookie\";\nimport bytes from \"bytes\";"
+    - from: "\t\tthis.server = new WebSocketServer({\n\t\t\tnoServer: true,"
+      to: "\t\tconst maxPayload = bytes.parse(useEnv()[\"MAX_PAYLOAD_SIZE\"] ?? \"1mb\");\n\t\tthis.server = new WebSocketServer({\n\t\t\tnoServer: true,\n\t\t\t...Number.isFinite(maxPayload) && maxPayload > 0 ? { maxPayload } : {},"

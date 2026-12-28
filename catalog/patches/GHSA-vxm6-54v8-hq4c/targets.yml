@@ -1,0 +1,12 @@
+- file: "@directus/utils/dist/shared/index.js"
+  before_sha256: "ea2882d2a76d912c583c89d8269992454594befaf936d83764133a48d63cdf34"
+  after_sha256: "f433ada66497d40abbf8ceb6a96367743ad2e41dd2722114cd3998ae5e02043c"
+  replace:
+    - from: "/* @__PURE__ */ new RegExp(`.*${escapeRegExp(compareValue)}$`), { name: \"ends_with\" });"
+      to: "/* @__PURE__ */ new RegExp(`${escapeRegExp(compareValue)}$`), { name: \"ends_with\" });"
+    - from: "/* @__PURE__ */ new RegExp(`.*${escapeRegExp(compareValue)}$`), {\n\t\t\tname: \"nends_with\","
+      to: "/* @__PURE__ */ new RegExp(`${escapeRegExp(compareValue)}$`), {\n\t\t\tname: \"nends_with\","
+    - from: "new RegExp(`.*${escapeRegExp(compareValue)}$`, \"i\"), { name: \"iends_with\" });"
+      to: "new RegExp(`${escapeRegExp(compareValue)}$`, \"i\"), { name: \"iends_with\" });"
+    - from: "new RegExp(`.*${escapeRegExp(compareValue)}$`, \"i\"), {\n\t\t\tname: \"niends_with\","
+      to: "new RegExp(`${escapeRegExp(compareValue)}$`, \"i\"), {\n\t\t\tname: \"niends_with\","

@@ -84,7 +84,9 @@ describe("bundled catalog", () => {
 		assert.ok(parts.open.some((a) => a.id === "GHSA-97xr-jchp-xm3c"));
 		assert.ok(parts.alreadyFixed.some((a) => a.id === "GHSA-38hg-ww64-rrwc"));
 		assert.equal(parts.waiting.length, 0);
-		assert.equal(parts.ready.length, 26);
+		assert.equal(parts.ready.length, 34);
+		assert.ok(parts.ready.some((a) => a.id === "GHSA-mcgv-x48q-r8xf"));
+		assert.ok(parts.ready.some((a) => a.id === "GHSA-mx4v-3x73-73jq"));
 		assert.ok(parts.ready.some((a) => a.id === "GHSA-xw72-c69j-h2rj"));
 		assert.ok(parts.ready.some((a) => a.id === "GHSA-97xr-jchp-xm3c"));
 		assert.ok(parts.ready.some((a) => a.id === "GHSA-32cw-mf7w-gpqr"));
@@ -100,7 +102,11 @@ describe("bundled catalog", () => {
 		// 10.x-era advisories (fixed upstream at or before 10.13.3) count as fixed here.
 		assert.equal(parts.alreadyFixed.length, 14);
 		assert.ok(parts.alreadyFixed.some((a) => a.id === "GHSA-cff8-x7jv-4fm8"));
-		assert.equal(parts.ready.length, 37);
+		assert.equal(parts.ready.length, 42);
+		// The December 2026 advisories whose code 10.13.4 never had.
+		assert.ok(!parts.open.some((a) => a.id === "GHSA-x3q5-23vv-x5w8"));
+		assert.ok(!parts.open.some((a) => a.id === "GHSA-mcgv-x48q-r8xf"));
+		assert.ok(!parts.open.some((a) => a.id === "GHSA-mx4v-3x73-73jq"));
 		assert.equal(parts.waiting.length, 11);
 		assert.ok(parts.ready.some((a) => a.id === "GHSA-mv33-9f6j-pfmc"));
 		assert.ok(parts.waiting.some((a) => a.id === "GHSA-vv2v-pw69-8crf"));
@@ -120,7 +126,10 @@ describe("bundled catalog", () => {
 		const catalog = loadCatalog(path.join(findPackageRoot(), "catalog"));
 		const parts = partitionAdvisories(catalog, "9.26.0");
 		assert.equal(parts.alreadyFixed.length, 0);
-		assert.equal(parts.ready.length, 45);
+		assert.equal(parts.ready.length, 48);
+		// Outside the published range, but 9.26.0 has the same unbounded recursion.
+		assert.ok(parts.ready.some((a) => a.id === "GHSA-x3q5-23vv-x5w8"));
+		assert.ok(!parts.open.some((a) => a.id === "GHSA-f3mg-j7hc-hh45"));
 		assert.equal(parts.waiting.length, 9);
 		assert.ok(parts.ready.some((a) => a.id === "GHSA-qw9g-7549-7wg5"));
 		assert.ok(!parts.open.some((a) => a.id === "GHSA-393c-p46r-7c95"));
@@ -150,9 +159,9 @@ describe("verified status", () => {
 		const catalog = loadCatalog(path.join(findPackageRoot(), "catalog"));
 		const stable = (version: string) =>
 			partitionAdvisories(catalog, version).ready.filter((a) => statusForVersion(a, version) === "stable").length;
-		assert.equal(stable("11.17.4"), 26);
-		assert.equal(stable("10.13.4"), 18);
-		assert.equal(stable("9.26.0"), 19);
+		assert.equal(stable("11.17.4"), 34);
+		assert.equal(stable("10.13.4"), 23);
+		assert.equal(stable("9.26.0"), 22);
 		const item = catalog.advisories.find((a) => a.id === "GHSA-97xr-jchp-xm3c")!;
 		assert.equal(statusForVersion(item, "11.17.4"), "stable");
 		assert.equal(statusForVersion(item, "10.13.4"), "experimental");

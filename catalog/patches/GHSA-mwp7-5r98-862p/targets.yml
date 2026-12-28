@@ -1,0 +1,6 @@
+- file: "@directus/api/dist/extensions/lib/sandbox/sdk/generators/request.js"
+  before_sha256: "70acf0b994767a302dce120db1815c3d2d2ff6ec0ddd701dd013872ebe8b04e2"
+  after_sha256: "03a87b7bf57bed0838a8e832522725b5ab4edea0450410ca10cb35e392080259"
+  replace:
+    - from: "\t\t\theaders: headersCopied ?? {}\n\t\t});"
+      to: "\t\t\theaders: headersCopied ?? {},\n\t\t\tbeforeRedirect: (redirectOptions) => {\n\t\t\t\tconst redirectUrl = String(redirectOptions.href);\n\t\t\t\tif (permissions.urls.some((urlScope) => globToRegExp(urlScope).test(redirectUrl)) === false) throw new Error(`No permission to request \"${redirectUrl}\"`);\n\t\t\t}\n\t\t});"

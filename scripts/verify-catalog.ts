@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadCatalog, partitionAdvisories, targetsForVersion } from "../src/catalog.js";
-import { detectInstall } from "../src/detect.js";
+import { detectInstall, resolveNodeFile } from "../src/detect.js";
 import { applyPatches, rollbackAdvisory, rollbackAll, statusReport } from "../src/engine.js";
 import { sha256 } from "../src/patch.js";
 import { verifyCatalogDir } from "../src/trust.js";
@@ -37,6 +37,17 @@ function fetchPin(pin: string): string {
 	const version = JSON.parse(npm("view", `directus@${pin}`, "dependencies", "--json"))["@directus/api"];
 	const tarball = path.join(work, npm("pack", `@directus/api@${version}`, "--silent").split("\n").at(-1)!);
 	execFileSync("tar", ["-xzf", tarball, "-C", api, "--strip-components=1"]);
+	// Other packages the catalog patches, at the version the API depends on. Nested under the
+	// API, as pnpm installs (the official image) keep them, so the CLI's lookup is exercised.
+	const apiDeps = JSON.parse(fs.readFileSync(path.join(api, "package.json"), "utf8")).dependencies ?? {};
+	for (const pkg of catalogPackages) {
+		const wanted = apiDeps[pkg];
+		if (!wanted) continue;
+		const dest = path.join(api, "node_modules", ...pkg.split("/"));
+		fs.mkdirSync(dest, { recursive: true });
+		const pkgTarball = path.join(work, npm("pack", `${pkg}@${wanted}`, "--silent").split("\n").at(-1)!);
+		execFileSync("tar", ["-xzf", pkgTarball, "-C", dest, "--strip-components=1"]);
+	}
 	return root;
 }
 
@@ -47,6 +58,11 @@ try {
 }
 
 const catalog = loadCatalog(catalogDir);
+const catalogPackages = new Set(
+	catalog.advisories.flatMap((advisory) =>
+		PINS.flatMap((pin) => targetsForVersion(advisory, pin).map((target) => target.file.split("/").slice(0, 2).join("/"))),
+	).filter((pkg) => pkg !== "@directus/api"),
+);
 for (const pin of PINS) {
 	const root = fetchPin(pin);
 	const nodeModules = path.join(root, "node_modules");
@@ -54,11 +70,17 @@ for (const pin of PINS) {
 	const ready = partitionAdvisories(catalog, pin).ready;
 	const ids = ready.map((advisory) => advisory.id);
 	const pristine = new Map<string, Buffer>();
-	const at = (rel: string) => path.join(nodeModules, rel);
+	const at = (rel: string) => resolveNodeFile(nodeModules, rel);
 
 	for (const advisory of ready) {
 		for (const target of targetsForVersion(advisory, pin)) {
-			if (!fs.existsSync(at(target.file))) {
+			let found = false;
+			try {
+				found = fs.existsSync(at(target.file));
+			} catch {
+				found = false;
+			}
+			if (!found) {
 				report(pin, `${advisory.id} targets a missing file ${target.file}`);
 				continue;
 			}

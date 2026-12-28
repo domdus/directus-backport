@@ -153,8 +153,29 @@ export function detectInstall(start?: string): DirectusInstall {
 	throw notFound(starts.join(", ") || process.cwd());
 }
 
+const API_PACKAGE = "@directus/api";
+
+/**
+ * The folder of `pkg` as `@directus/api` resolves it: Node's lookup, walking up from the
+ * API's real location and checking each `node_modules`. Null when the API is not installed
+ * or does not see the package.
+ */
+function resolveFromApi(nodeModules: string, pkg: string): string | null {
+	const apiJson = path.join(nodeModules, API_PACKAGE, "package.json");
+	if (!fs.existsSync(apiJson)) return null;
+	let dir = fs.realpathSync(path.dirname(apiJson));
+	for (;;) {
+		const candidate = path.join(dir, "node_modules", pkg, "package.json");
+		if (fs.existsSync(candidate)) return fs.realpathSync(path.dirname(candidate));
+		const parent = path.dirname(dir);
+		if (parent === dir) return null;
+		dir = parent;
+	}
+}
+
 /**
  * Resolve a catalog path like `@directus/api/dist/foo.js` through pnpm symlinks.
+ * Other `@directus/*` packages resolve to the copy the API loads.
  */
 export function resolveNodeFile(nodeModules: string, rel: string): string {
 	const inside = (file: string): string => {
@@ -166,17 +187,28 @@ export function resolveNodeFile(nodeModules: string, rel: string): string {
 		return real;
 	};
 
-	const direct = path.join(nodeModules, rel);
-	if (fs.existsSync(direct)) return inside(direct);
-
 	const parts = rel.split(/[/\\]/);
 	const scoped = parts[0]?.startsWith("@") ? `${parts[0]}/${parts[1]}` : parts[0];
 	if (!scoped) throw new Error(`Invalid patch path: ${rel}`);
+	const rest = rel.slice(scoped.length).replace(/^[/\\]/, "");
+
+	// A dependency of the API (e.g. @directus/utils) is patched where the API imports it from.
+	// pnpm installs, such as the official Docker image, keep it next to the API rather than
+	// at the top of node_modules, and a top-level copy may be a different version.
+	if (scoped !== API_PACKAGE) {
+		const fromApi = resolveFromApi(nodeModules, scoped);
+		if (fromApi) {
+			const file = path.join(fromApi, rest);
+			if (fs.existsSync(file)) return inside(file);
+		}
+	}
+
+	const direct = path.join(nodeModules, rel);
+	if (fs.existsSync(direct)) return inside(direct);
 
 	const pkgJson = path.join(nodeModules, scoped, "package.json");
 	if (fs.existsSync(pkgJson)) {
 		const pkgRoot = fs.realpathSync(path.dirname(pkgJson));
-		const rest = rel.slice(scoped.length).replace(/^[/\\]/, "");
 		const file = path.join(pkgRoot, rest);
 		if (fs.existsSync(file)) return inside(file);
 	}

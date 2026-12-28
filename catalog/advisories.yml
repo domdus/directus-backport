@@ -9,7 +9,7 @@
 # port.pins optionally overrides the status per version: { "11.17.4": stable }
 
 catalog_version: 1
-updated: "2026-11-06"
+updated: "2026-12-22"
 notes: >
   Upstream Directus does not ship 12.x security fixes onto 9 / 10 / 11. This catalog
   is the optional stopgap: it tracks what is still open on a pinned build and, when a
@@ -18,6 +18,102 @@ notes: >
   Studio loads on 10.13.4 and 11.17.4 only; 9.26.0 is CLI-only.
 
 advisories:
+  - id: GHSA-9329-5m46-qcvf
+    title: Unauthenticated Denial of Service via a backtracking regular expression in the $NOW() filter variable
+    severity: high
+    advisory: https://github.com/directus/directus/security/advisories/GHSA-9329-5m46-qcvf
+    affects: "< 12.7.0"
+    upstream_patched: "12.7.0"
+    port:
+      status: experimental
+      risk: low
+      pins: { "11.17.4": stable, "10.13.4": stable, "9.26.0": stable }
+      notes: "Patches @directus/utils (the copy @directus/api loads), as upstream did: the $NOW() adjustment regex matches each input one way only, and adjustments longer than 64 characters are treated as unparseable. Upstream's new QUERY_FILTER_MAX_NODES / QUERY_FILTER_MAX_DEPTH limits are not ported. Needs directus-extension-backport 1.2.0 or newer (or its bundled cli.mjs); older versions cannot find @directus/utils in the official image and refuse to apply it. Restart required."
+
+  - id: GHSA-mcgv-x48q-r8xf
+    title: Unauthenticated Denial of Service via quadratic logical-operator normalization in query filters
+    severity: high
+    advisory: https://github.com/directus/directus/security/advisories/GHSA-mcgv-x48q-r8xf
+    affects: ">= 11.5.0 < 12.7.0"
+    upstream_patched: "12.7.0"
+    port:
+      status: experimental
+      risk: medium
+      pins: { "11.17.4": stable }
+      notes: "11.17.4 only: 9.26.0 and 10.13.4 still have the older normalization, which visits each branch once. Patches @directus/utils with upstream's wrapField, so normalization is linear in the size of the filter. Upstream's QUERY_FILTER_MAX_NODES / QUERY_FILTER_MAX_DEPTH limits are not ported, so large `_in` lists keep working. Needs directus-extension-backport 1.2.0 or newer (or its bundled cli.mjs); older versions cannot find @directus/utils in the official image and refuse to apply it. Restart required."
+
+  - id: GHSA-x3q5-23vv-x5w8
+    title: Authenticated Denial of Service via unbounded recursion in $CURRENT_USER filter path resolution
+    severity: medium
+    advisory: https://github.com/directus/directus/security/advisories/GHSA-x3q5-23vv-x5w8
+    affects: "< 10.0.0 || >= 11.6.0 < 12.7.0"
+    upstream_patched: "12.7.0"
+    port:
+      status: experimental
+      risk: medium
+      pins: { "11.17.4": stable, "9.26.0": stable }
+      notes: "Upstream lists >= 11.6.0. 9.26.0 resolves the same path with a recursion that keeps going past missing keys, and no login is needed there: a long $CURRENT_USER path blocks or crashes the process. 10.13.4 stops at the first missing key and passes no user context, so it is not affected. Patches @directus/utils: paths are split once, walked iteratively, and deeper than 25 segments resolve to the default. On 11.17.4, $CURRENT_* paths in a query filter are also held to MAX_RELATIONAL_DEPTH, as upstream. Needs directus-extension-backport 1.2.0 or newer (or its bundled cli.mjs); older versions cannot find @directus/utils in the official image and refuse to apply it. Restart required."
+
+  - id: GHSA-vxm6-54v8-hq4c
+    title: Quadratic regex in "ends with" validation rules allows denial of service
+    severity: medium
+    advisory: https://github.com/directus/directus/security/advisories/GHSA-vxm6-54v8-hq4c
+    affects: "< 12.7.0"
+    upstream_patched: "12.7.0"
+    port:
+      status: experimental
+      risk: low
+      pins: { "11.17.4": stable, "10.13.4": stable, "9.26.0": stable }
+      notes: "Only exposed where an admin set an \"Ends with\" validation rule. Patches @directus/utils, as upstream: the ends-with patterns drop their leading `.*`, which matches the same values in linear time. 9.26.0 has only _ends_with and _nends_with. Needs directus-extension-backport 1.2.0 or newer (or its bundled cli.mjs); older versions cannot find @directus/utils in the official image and refuse to apply it. Restart required."
+
+  - id: GHSA-rg58-6fqv-qrqw
+    title: Unauthenticated WebSocket peers can send 100 MiB frames, causing excessive memory use
+    severity: medium
+    advisory: https://github.com/directus/directus/security/advisories/GHSA-rg58-6fqv-qrqw
+    affects: ">= 10.3.0 < 12.7.0"
+    upstream_patched: "12.7.0"
+    port:
+      status: experimental
+      risk: medium
+      pins: { "11.17.4": stable, "10.13.4": stable }
+      notes: "WebSocket messages are limited to MAX_PAYLOAD_SIZE (default 1mb), the limit REST bodies already have. A larger message closes the connection with code 1009, as upstream. Raise MAX_PAYLOAD_SIZE if clients send bigger messages. 9.26.0 has no WebSockets. Restart required."
+
+  - id: GHSA-f3mg-j7hc-hh45
+    title: WebSocket and GraphQL subscription delete events disclose record IDs without read permission
+    severity: medium
+    advisory: https://github.com/directus/directus/security/advisories/GHSA-f3mg-j7hc-hh45
+    affects: ">= 10.3.0 < 12.7.0"
+    upstream_patched: "12.7.0"
+    port:
+      status: experimental
+      risk: medium
+      pins: { "11.17.4": stable, "10.13.4": stable }
+      notes: "Delete events go only to subscribers who can read the collection's primary key and have no row rules on it (one named item is enough for an item subscription). Delete events of directus_collections, directus_fields and directus_relations go to admins only. Subscriptions to a single event check read access when subscribing, and directus_relations events only carry relations the subscriber can read. 10.13.4 checks the same rules against its per-role permissions. 9.26.0 has no WebSockets. Restart required."
+
+  - id: GHSA-mwp7-5r98-862p
+    title: Sandboxed extension request URL scopes are not enforced on HTTP redirects
+    severity: medium
+    advisory: https://github.com/directus/directus/security/advisories/GHSA-mwp7-5r98-862p
+    affects: ">= 10.7.0 < 12.6.1"
+    upstream_patched: "12.6.1"
+    port:
+      status: experimental
+      risk: low
+      pins: { "11.17.4": stable, "10.13.4": stable }
+      notes: "Only matters for sandboxed extensions that use request. Each redirect target is checked against the extension's allowed URLs before it is followed. 9.26.0 has no extension sandbox. Restart required."
+
+  - id: GHSA-mx4v-3x73-73jq
+    title: Open redirect in SSO login via protocol-relative URL (incomplete fix of CVE-2026-35410)
+    severity: medium
+    advisory: https://github.com/directus/directus/security/advisories/GHSA-mx4v-3x73-73jq
+    affects: ">= 11.16.1 < 12.6.1"
+    upstream_patched: "12.6.1"
+    port:
+      status: experimental
+      risk: low
+      pins: { "11.17.4": stable }
+      notes: "11.17.4 only. Relative SSO redirects that normalise to a path starting with // are rejected, as upstream. Upstream also changed the admin app, which this catalog does not patch; the API check covers the SSO callback. 9.26.0 and 10.13.4 send the redirect as given, which the browser keeps on the same host. Restart required."
+
   - id: GHSA-32cw-mf7w-gpqr
     title: Authenticated persistent Denial of Service via prototype pollution in CSV import
     severity: high

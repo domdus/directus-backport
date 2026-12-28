@@ -1,0 +1,8 @@
+- file: "@directus/utils/dist/shared/adjust-date.js"
+  before_sha256: "c62d0c779caf1dd430a544617d93c6670099053030c878e24599a958f3cc2405"
+  after_sha256: "e1e801f79106497d08bcd72dc63199bb51201558178bcd547379f412bbd4603c"
+  replace:
+    - from: "export function adjustDate(date, adjustment) {\n    date = clone(date);"
+      to: "export function adjustDate(date, adjustment) {\n    if (adjustment.length > 64) {\n        return;\n    }\n    date = clone(date);"
+    - from: "const match = /^(-?(?:\\d+)?\\.?\\d+) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|mth|mo|years?|yrs?|y)?$/i.exec(adjustment);"
+      to: "const match = /^(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)) *(milliseconds?|msecs?|ms|seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|months?|mth|mo|years?|yrs?|y)?$/i.exec(adjustment);"

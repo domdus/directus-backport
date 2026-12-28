@@ -1,0 +1,14 @@
+- file: "@directus/utils/dist/shared/index.js"
+  before_sha256: "ea2882d2a76d912c583c89d8269992454594befaf936d83764133a48d63cdf34"
+  after_sha256: "f0e0273551918dee7b740546760552739a02847b00a59e36f5e8f4242018e7b8"
+  replace:
+    - from: "function get(object, path, defaultValue) {\n\tlet key = path.split(\".\")[0];\n\tconst follow = path.split(\".\").slice(1);\n\tif (key.includes(\":\")) key = key.split(\":\")[0];\n\tconst result = Array.isArray(object) ? getArrayResult(object, key) : object?.[key];\n\tif (result !== void 0 && follow.length > 0) return get(result, follow.join(\".\"), defaultValue);\n\treturn result ?? defaultValue;\n}"
+      to: "function get(object, path, defaultValue) {\n\tconst segments = path.split(\".\");\n\tif (segments.length > 25) return defaultValue;\n\tlet current = object;\n\tfor (const segment of segments) {\n\t\tif (current === void 0 || current === null) return defaultValue;\n\t\tconst key = segment.split(\":\")[0];\n\t\tcurrent = Array.isArray(current) ? getArrayResult(current, key) : current[key];\n\t}\n\treturn current ?? defaultValue;\n}"
+- file: "@directus/api/dist/utils/sanitize-query.js"
+  before_sha256: "422460fef55a286403407c1e6ce24b58cb0dcd9c995231de2233632161f21e1f"
+  after_sha256: "7f79e572c0a770e32749f0a3b91bf342c21b9fdf35fbe8542125190bb066a3cf"
+  replace:
+    - from: "import { splitFields } from \"./split-fields.js\";"
+      to: "import { splitFields } from \"./split-fields.js\";\nimport { getFieldRelationalDepth } from \"./get-field-relational-depth.js\";"
+    - from: "\t\t\tconst dynamicVariableContext = extractRequiredDynamicVariableContext(filters);\n"
+      to: "\t\t\tconst dynamicVariableContext = extractRequiredDynamicVariableContext(filters);\n\t\t\tconst maxRelationalDepth = Number(useEnv()[\"MAX_RELATIONAL_DEPTH\"]) > 2 ? Number(useEnv()[\"MAX_RELATIONAL_DEPTH\"]) : 2;\n\t\t\tfor (const paths of Object.values(dynamicVariableContext)) for (const path of paths) if (getFieldRelationalDepth(path) > maxRelationalDepth) throw new InvalidQueryError({ reason: \"Max relational depth exceeded\" });\n"

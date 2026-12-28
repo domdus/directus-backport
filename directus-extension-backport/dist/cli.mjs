@@ -13057,6 +13057,19 @@ function detectInstall(start) {
   }
   throw notFound(starts.join(", ") || process.cwd());
 }
+var API_PACKAGE = "@directus/api";
+function resolveFromApi(nodeModules, pkg) {
+  const apiJson = path.join(nodeModules, API_PACKAGE, "package.json");
+  if (!fs.existsSync(apiJson)) return null;
+  let dir = fs.realpathSync(path.dirname(apiJson));
+  for (; ; ) {
+    const candidate = path.join(dir, "node_modules", pkg, "package.json");
+    if (fs.existsSync(candidate)) return fs.realpathSync(path.dirname(candidate));
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
 function resolveNodeFile(nodeModules, rel) {
   const inside = (file) => {
     const base = fs.realpathSync(nodeModules);
@@ -13066,15 +13079,22 @@ function resolveNodeFile(nodeModules, rel) {
     }
     return real;
   };
-  const direct = path.join(nodeModules, rel);
-  if (fs.existsSync(direct)) return inside(direct);
   const parts = rel.split(/[/\\]/);
   const scoped = parts[0]?.startsWith("@") ? `${parts[0]}/${parts[1]}` : parts[0];
   if (!scoped) throw new Error(`Invalid patch path: ${rel}`);
+  const rest = rel.slice(scoped.length).replace(/^[/\\]/, "");
+  if (scoped !== API_PACKAGE) {
+    const fromApi = resolveFromApi(nodeModules, scoped);
+    if (fromApi) {
+      const file = path.join(fromApi, rest);
+      if (fs.existsSync(file)) return inside(file);
+    }
+  }
+  const direct = path.join(nodeModules, rel);
+  if (fs.existsSync(direct)) return inside(direct);
   const pkgJson = path.join(nodeModules, scoped, "package.json");
   if (fs.existsSync(pkgJson)) {
     const pkgRoot = fs.realpathSync(path.dirname(pkgJson));
-    const rest = rel.slice(scoped.length).replace(/^[/\\]/, "");
     const file = path.join(pkgRoot, rest);
     if (fs.existsSync(file)) return inside(file);
   }

@@ -1,6 +1,7 @@
 # Verification
 
-Each row was tested on 2026-11-02 against paired stock and patched Directus
+The first eight rows (advisories published 2026-12-09) were tested on 2026-12-22, the
+others on 2026-11-02. Each row was tested against paired stock and patched Directus
 instances built from the official image of that exact version. No attack details
 are recorded here. Read the linked advisory for those.
 
@@ -19,6 +20,14 @@ been run against a live instance yet: it applies, parses and rolls back cleanly 
 
 | Advisory | 11.17.4 | 10.13.4 | 9.26.0 |
 |---|---|---|---|
+| GHSA-9329-5m46-qcvf | E | E | E |
+| GHSA-mcgv-x48q-r8xf | E | - | - |
+| GHSA-x3q5-23vv-x5w8 | E | - | E |
+| GHSA-vxm6-54v8-hq4c | E | E | E |
+| GHSA-rg58-6fqv-qrqw | E | E | - |
+| GHSA-f3mg-j7hc-hh45 | E | E | - |
+| GHSA-mwp7-5r98-862p | F | F | - |
+| GHSA-mx4v-3x73-73jq | F | - | - |
 | GHSA-32cw-mf7w-gpqr | E | n/r | E |
 | GHSA-95f8-mvw7-gpj9 | E | E | n/r |
 | GHSA-jvxj-w2qp-5vmx | E | - | - |

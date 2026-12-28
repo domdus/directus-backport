@@ -1,0 +1,12 @@
+- file: "@directus/utils/dist/shared/index.js"
+  before_sha256: "06f2b2db2721bd998a928bf7716425c7b98c17811d0e636f45962b11c024d9d2"
+  after_sha256: "1c2392b636a0a9fd9a977a623ef76ea8f8212ffda100c0c4bed93daff144bf14"
+  replace:
+    - from: "new RegExp(`.*${escapeRegExp(compareValue)}$`), {\n          name: \"ends_with\""
+      to: "new RegExp(`${escapeRegExp(compareValue)}$`), {\n          name: \"ends_with\""
+    - from: "new RegExp(`.*${escapeRegExp(compareValue)}$`), {\n          name: \"nends_with\""
+      to: "new RegExp(`${escapeRegExp(compareValue)}$`), {\n          name: \"nends_with\""
+    - from: "new RegExp(`.*${escapeRegExp(compareValue)}$`, \"i\"), {\n          name: \"iends_with\""
+      to: "new RegExp(`${escapeRegExp(compareValue)}$`, \"i\"), {\n          name: \"iends_with\""
+    - from: "new RegExp(`.*${escapeRegExp(compareValue)}$`, \"i\"), {\n          name: \"niends_with\""
+      to: "new RegExp(`${escapeRegExp(compareValue)}$`, \"i\"), {\n          name: \"niends_with\""

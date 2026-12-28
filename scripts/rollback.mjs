@@ -75,8 +75,30 @@ const stateFile = stateFileAt(root);
 
 const state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
 
+/** Same lookup as the CLI: a dependency of the API is the copy the API loads. */
+function fromApi(rel) {
+	const parts = rel.split(/[/\\]/);
+	const pkg = parts[0]?.startsWith("@") ? `${parts[0]}/${parts[1]}` : parts[0];
+	if (!pkg || pkg === "@directus/api") return null;
+	const apiJson = path.join(root, "node_modules", "@directus", "api", "package.json");
+	if (!fs.existsSync(apiJson)) return null;
+	let dir = fs.realpathSync(path.dirname(apiJson));
+	for (;;) {
+		const candidate = path.join(dir, "node_modules", pkg, "package.json");
+		if (fs.existsSync(candidate)) {
+			const file = path.join(fs.realpathSync(path.dirname(candidate)), rel.slice(pkg.length + 1));
+			return fs.existsSync(file) ? file : null;
+		}
+		const parent = path.dirname(dir);
+		if (parent === dir) return null;
+		dir = parent;
+	}
+}
+
 function fileFor(item) {
 	// Absolute paths differ between a container and the host it is mounted from.
+	const viaApi = fromApi(item.rel);
+	if (viaApi) return viaApi;
 	const local = path.join(root, "node_modules", item.rel);
 	return fs.existsSync(local) ? local : item.original;
 }
