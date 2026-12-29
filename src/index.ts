@@ -19,6 +19,7 @@ export {
 	statusReport,
 	noteBootHealthy,
 	noteBootStart,
+	syncDesiredWithApplied,
 	verifyInstall,
 } from "./engine.js";
 export { addDesiredIds, desiredPath, loadDesired, removeDesiredIds } from "./desired.js";

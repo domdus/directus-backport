@@ -1,5 +1,5 @@
 import { defineHook } from "@directus/extensions-sdk";
-import { ensureDesiredApplied, noteBootHealthy, noteBootStart } from "../../../src/engine.js";
+import { ensureDesiredApplied, noteBootHealthy, noteBootStart, syncDesiredWithApplied } from "../../../src/engine.js";
 import { autoReapplyEnabled, catalogRoot, finishRestart, installFromEnv, pinExtensionRoot, workerCount } from "../shared/runtime.js";
 
 export default defineHook(({ init, action }, { logger }) => {
@@ -16,6 +16,17 @@ export default defineHook(({ init, action }, { logger }) => {
 					`[backport] Directus did not reach server start with ${guard.rolledBack.join(", ")}; rolled back, exiting to reload`,
 				);
 				process.exit(1);
+			}
+
+			// Before the catalog check: right after an extension update the folder has neither
+			// catalog-remote/ nor desired.json, and state.json is all that still lists the fixes.
+			try {
+				const restored = syncDesiredWithApplied(install, catalog);
+				if (restored.length) {
+					logger.info(`[backport] desired.json was missing ${restored.join(", ")}; added back from state.json`);
+				}
+			} catch (err) {
+				logger.warn(`[backport] could not update desired.json: ${err instanceof Error ? err.message : String(err)}`);
 			}
 
 			if (!autoReapplyEnabled()) return;

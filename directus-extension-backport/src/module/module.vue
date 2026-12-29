@@ -73,7 +73,7 @@
 				<code>dist/cli.mjs</code> and <code>dist/rollback.mjs</code> ship with <code>dist/api.js</code>.
 			</v-notice>
 
-			<v-notice v-if="error" type="danger" class="notice">{{ error }}</v-notice>
+			<v-notice v-if="error && error !== report?.last?.error" type="danger" class="notice">{{ error }}</v-notice>
 			<v-notice v-if="notice" :type="notice.type" class="notice">{{ notice.text }}</v-notice>
 
 			<div v-if="loading" class="loading">
@@ -135,8 +135,14 @@
 					Last apply failed its health check. Rollback now if Studio is flaky.
 				</v-notice>
 
-				<v-notice v-if="report.last?.error" type="danger" class="notice">
-					Last {{ report.last.action }}: {{ report.last.error }}
+				<v-notice v-if="lastError" type="danger" class="notice">
+					<div class="last-error">
+						{{ lastError.summary }}
+						<details v-if="lastError.details" class="last-error-details">
+							<summary>Details</summary>
+							<pre>{{ lastError.details }}</pre>
+						</details>
+					</div>
 				</v-notice>
 
 				<v-notice v-if="report.catalogRemote?.signature && !report.catalogRemote.signature.verified" type="danger" class="notice">
@@ -355,6 +361,7 @@
 <script setup lang="ts">
 import { useApi } from '@directus/extensions-sdk';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { describeLastError } from './last-error';
 import ModuleNavigation from './navigation.vue';
 
 type Advisory = {
@@ -377,7 +384,7 @@ type Report = {
 	install: { version: string; root: string; nodeModules: string };
 	catalogMissing?: boolean;
 	counts: { open: number; ready: number; waiting: number; alreadyFixed: number; applied: number };
-	last?: { action: string; health: string; error?: string };
+	last?: { action: string; health: string; at?: string; ids?: string[]; error?: string };
 	applied: { id: string }[];
 	appliedCatalog?: AppliedAdvisory[];
 	lastApplyIds?: string[];
@@ -428,6 +435,10 @@ const pendingApplyItems = computed(() =>
 const canWrite = computed(() => report.value?.write?.writable !== false);
 const appliedList = computed(() => report.value?.appliedCatalog ?? []);
 const lastApplyId = computed(() => report.value?.lastApplyIds?.[0] || '');
+const lastError = computed(() => {
+	const last = report.value?.last;
+	return last?.error ? describeLastError(last) : null;
+});
 const introText = computed(() => {
 	const current = report.value;
 	if (!current) return '';
@@ -742,6 +753,25 @@ onUnmounted(() => {
 
 .notice {
 	margin-bottom: 16px;
+}
+
+.last-error-details {
+	margin-top: 8px;
+}
+
+.last-error-details summary {
+	cursor: pointer;
+}
+
+.last-error-details pre {
+	margin: 8px 0 0;
+	max-block-size: 16rem;
+	overflow: auto;
+	font-family: var(--theme--fonts--monospace--font-family), ui-monospace, monospace;
+	font-size: 12px;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	word-break: break-word;
 }
 
 .loading {

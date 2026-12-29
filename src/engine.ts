@@ -359,7 +359,14 @@ export async function applyPatches(
 	}
 	saveState(install.nodeModules, state);
 	if (options.persistDesired !== false) {
-		addDesiredIds(appliedIds, install.version, root, state.desiredFile);
+		// Every applied backport, not only this batch: desired.json may have been lost with a
+		// replaced extension folder while state.json kept the earlier ones.
+		addDesiredIds(
+			state.applied.map((row) => row.id),
+			install.version,
+			root,
+			state.desiredFile,
+		);
 	}
 
 	if (options.restartCmd) {
@@ -645,12 +652,31 @@ export function rollbackSnapshot(
 export type EnsureOptions = { preflight?: boolean; guardBoot?: boolean };
 
 /**
+ * Puts every backport state.json records as applied back into desired.json. desired.json sits
+ * in the extension folder, so replacing that folder on an update drops it, while state.json
+ * (outside the folder) keeps the full list. A later node_modules reset would then bring back
+ * only part of the fixes. Runs before reconcile, so rows whose files were just reset still count.
+ * Only for the Directus version they were applied to. Returns the ids it added.
+ */
+export function syncDesiredWithApplied(install: DirectusInstall, catalogRoot?: string): string[] {
+	const state = loadState(install.nodeModules);
+	if (!state.applied.length || state.installVersion !== install.version) return [];
+	const desired = loadDesired(catalogRoot, state.desiredFile);
+	if (desired.version && desired.version !== install.version) return [];
+	const listed = new Set(desired.ids);
+	const missing = [...new Set(state.applied.map((row) => row.id))].filter((id) => !listed.has(id));
+	if (missing.length) addDesiredIds(missing, install.version, catalogRoot, state.desiredFile);
+	return missing;
+}
+
+/**
  * Re-apply GHSA ids from desired.json when node_modules was reset (image recreate).
  * Each advisory stands alone: one that cannot apply must not leave the others off.
  * No-op when the list is empty, versions mismatch, or everything is already in the files.
  */
 export async function ensureDesiredApplied(install: DirectusInstall, catalogRoot?: string, options: EnsureOptions = {}) {
 	const root = catalogRoot ? path.resolve(catalogRoot) : resolveCatalogDir();
+	syncDesiredWithApplied(install, root);
 	const state = reconcileAndSave(install, tryLoadCatalog(root));
 	const desired = loadDesired(root, state.desiredFile);
 	if (desired.ids.length === 0) {

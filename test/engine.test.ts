@@ -7,7 +7,15 @@ import { describe, it } from "node:test";
 import { stringify as stringifyYaml } from "yaml";
 import { loadCatalog, partitionAdvisories, statusForVersion } from "../src/catalog.js";
 import { detectInstall } from "../src/detect.js";
-import { applyPatches, ensureDesiredApplied, rollbackAdvisory, rollbackAll, rollbackLast, statusReport } from "../src/engine.js";
+import {
+	applyPatches,
+	ensureDesiredApplied,
+	rollbackAdvisory,
+	rollbackAll,
+	rollbackLast,
+	statusReport,
+	syncDesiredWithApplied,
+} from "../src/engine.js";
 import { probeWriteAccess } from "../src/writable.js";
 import { findPackageRoot } from "../src/paths.js";
 import { sha256 } from "../src/patch.js";
@@ -629,5 +637,82 @@ describe("desired persist", () => {
 		const second = await ensureDesiredApplied(install, catalogDir);
 		assert.equal(second.wrote, false);
 		assert.equal(second.skipped, true);
+	});
+
+	const vanilla = "alpha bravo charlie\n";
+	const advisory = (id: string, from: string, to: string) => ({
+		id,
+		title: id,
+		severity: "low",
+		advisory: "https://example.invalid",
+		affects: "< 12.0.0",
+		upstream_patched: "12.0.0",
+		port: {
+			status: "experimental",
+			risk: "low",
+			targets: [{ file: "@directus/api/dist/demo.js", before_sha256: sha256(vanilla), replace: [{ from, to }] }],
+		},
+	});
+	const A = "GHSA-test-aaaa-aaaa";
+	const B = "GHSA-test-bbbb-bbbb";
+	function twoPatchInstall() {
+		const { root, target } = makeInstall();
+		fs.writeFileSync(target, vanilla);
+		const catalogDir = path.join(root, "catalog");
+		fs.mkdirSync(catalogDir, { recursive: true });
+		fs.writeFileSync(
+			path.join(catalogDir, "advisories.yml"),
+			stringifyYaml({ catalog_version: 1, advisories: [advisory(A, "alpha", "ALPHA"), advisory(B, "bravo", "BRAVO")] }),
+		);
+		return { root, target, catalogDir, desiredFile: path.join(root, "desired.json"), install: detectInstall(root) };
+	}
+	const desiredIds = (file: string) => JSON.parse(fs.readFileSync(file, "utf8")).ids;
+
+	it("puts applied backports back into desired.json after the extension folder was replaced", async () => {
+		const { install, catalogDir, desiredFile } = twoPatchInstall();
+		await applyPatches(install, { ids: [A, B] }, catalogDir);
+		fs.rmSync(desiredFile);
+		assert.deepEqual(syncDesiredWithApplied(install, catalogDir), [A, B]);
+		assert.deepEqual(desiredIds(desiredFile), [A, B]);
+		assert.equal(JSON.parse(fs.readFileSync(desiredFile, "utf8")).version, "11.17.4");
+		assert.deepEqual(syncDesiredWithApplied(install, catalogDir), []);
+	});
+
+	it("keeps earlier backports in desired.json when applying after the file was lost", async () => {
+		const { install, catalogDir, desiredFile } = twoPatchInstall();
+		await applyPatches(install, { ids: [A] }, catalogDir);
+		fs.rmSync(desiredFile);
+		await applyPatches(install, { ids: [B] }, catalogDir);
+		assert.deepEqual(desiredIds(desiredFile), [A, B]);
+	});
+
+	it("re-applies what state.json lists when desired.json and node_modules were both reset", async () => {
+		const { install, catalogDir, desiredFile, target } = twoPatchInstall();
+		await applyPatches(install, { ids: [A, B] }, catalogDir);
+		fs.rmSync(desiredFile);
+		fs.writeFileSync(target, vanilla);
+		const result = await ensureDesiredApplied(install, catalogDir);
+		assert.deepEqual(result.applied.sort(), [A, B]);
+		assert.equal(fs.readFileSync(target, "utf8"), "ALPHA BRAVO charlie\n");
+	});
+
+	it("does not add anything after Directus moved to another version", async () => {
+		const { root, install, catalogDir, desiredFile } = twoPatchInstall();
+		await applyPatches(install, { ids: [A] }, catalogDir);
+		fs.rmSync(desiredFile);
+		fs.writeFileSync(
+			path.join(root, "node_modules", "directus", "package.json"),
+			JSON.stringify({ name: "directus", version: "11.17.5" }),
+		);
+		assert.deepEqual(syncDesiredWithApplied(detectInstall(root), catalogDir), []);
+		assert.equal(fs.existsSync(desiredFile), false);
+	});
+
+	it("does not bring back a backport that was rolled back", async () => {
+		const { install, catalogDir, desiredFile } = twoPatchInstall();
+		await applyPatches(install, { ids: [A, B] }, catalogDir);
+		rollbackAdvisory(install, B, catalogDir);
+		assert.deepEqual(syncDesiredWithApplied(install, catalogDir), []);
+		assert.deepEqual(desiredIds(desiredFile), [A]);
 	});
 });

@@ -14542,7 +14542,12 @@ async function applyPatches2(install, options, catalogRoot) {
   }
   saveState(install.nodeModules, state);
   if (options.persistDesired !== false) {
-    addDesiredIds(appliedIds, install.version, root, state.desiredFile);
+    addDesiredIds(
+      state.applied.map((row) => row.id),
+      install.version,
+      root,
+      state.desiredFile
+    );
   }
   if (options.restartCmd) {
     try {
@@ -14779,8 +14784,19 @@ function rollbackSnapshot(install, snapId, catalogRoot) {
   saveState(install.nodeModules, state);
   return { snapshot: snapId, files };
 }
+function syncDesiredWithApplied(install, catalogRoot) {
+  const state = loadState(install.nodeModules);
+  if (!state.applied.length || state.installVersion !== install.version) return [];
+  const desired = loadDesired(catalogRoot, state.desiredFile);
+  if (desired.version && desired.version !== install.version) return [];
+  const listed = new Set(desired.ids);
+  const missing = [...new Set(state.applied.map((row) => row.id))].filter((id) => !listed.has(id));
+  if (missing.length) addDesiredIds(missing, install.version, catalogRoot, state.desiredFile);
+  return missing;
+}
 async function ensureDesiredApplied(install, catalogRoot, options = {}) {
   const root = catalogRoot ? path11.resolve(catalogRoot) : resolveCatalogDir();
+  syncDesiredWithApplied(install, root);
   const state = reconcileAndSave(install, tryLoadCatalog(root));
   const desired = loadDesired(root, state.desiredFile);
   if (desired.ids.length === 0) {
